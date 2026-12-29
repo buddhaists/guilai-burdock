@@ -1,0 +1,119 @@
+// 儀表板：土壤、生長時間軸、輪作、醣化、履歷查驗、音效、學習任務
+import { SOIL_LAYERS, GROWTH, TRACE_PACKS, QUIZ, PLEDGES, STATIONS, PEOPLE, PHASES } from './content.js';
+import { topHeight, rootLength, dayToDate, sugarCurve, soilHealth, CROPS } from './model.js';
+import { FONT, clamp } from './kit.js';
+
+const h = (s) => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content; };
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('gl-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('gl-' + k, JSON.stringify(v)); } catch {} } };
+export const progress = { visited: store.get('visited', []), met: store.get('met', []), quiz: store.get('quiz', {}), trace: store.get('trace', false), pledge: store.get('pledge', []), name: store.get('name', ''), save() { for (const k of ['visited', 'met', 'quiz', 'trace', 'pledge', 'name']) store.set(k, this[k]); } };
+const slider = (id, label, min, max, val, step, unit) => `<label class="sl"><span>${label}</span><output id="${id}-o">${val}${unit}</output><input type="range" id="${id}" min="${min}" max="${max}" value="${val}" step="${step}"></label>`;
+
+export function createPanels({ W, app }) {
+  const S = { soil: 1, seq: ['burdock', 'scallion', 'jicama', 'burdock', 'scallion'], year: 0, temp: 55, hum: 70, hours: 24 };
+  const sensors = { moist: 21, level: -7.2, temp: 24.1 };
+  let sg = sugarCurve(S.temp, S.hum, S.hours); W.live.sugarColor = sg.color;
+  const P = {};
+
+  /* 土壤 */
+  P.soil = { title: '紅砂土與地下水脈', icon: 'layers', render(el) {
+    el.append(h(`<p class="lead">點選土層，比較每一層的性格。</p><div class="soil"><div class="prof" role="radiogroup" aria-label="土層">${SOIL_LAYERS.map((l, i) => `<button class="ly ly${i}" data-i="${i}" role="radio"><b>${l.name}</b><span>${l.d}</span></button>`).join('')}</div><div id="soil-d"></div></div>
+    <h4>田間即時監測<em>模擬數據</em></h4><div class="tiles"><div><span>土壤水分</span><b id="so-m"></b></div><div><span>土壤溫度</span><b id="so-t"></b></div><div><span>地下水位</span><b id="so-l"></b></div></div>
+    <div class="row"><button class="btn" id="so-w"></button><button class="btn ghost" id="so-u">看地下剖面</button></div><p class="note">土層性質為相對指標，用來比較差異，不是實驗室檢測值。</p>`));
+    const draw = () => { const l = SOIL_LAYERS[S.soil]; el.querySelectorAll('.ly').forEach((b, i) => { b.classList.toggle('on', i === S.soil); b.setAttribute('aria-checked', i === S.soil); }); el.querySelector('#soil-d').innerHTML = `<p>${l.text}</p>` + [['水分', l.water], ['鐵錳含量', l.iron], ['鬆軟程度', l.loose], ['有機質', l.organic]].map(([n, v]) => `<div class="bar" title="${n}：${v} / 100"><span>${n}</span><i><u style="width:${v}%"></u></i><b>${v}</b></div>`).join(''); };
+    el.querySelectorAll('.ly').forEach((b) => b.onclick = () => { S.soil = +b.dataset.i; draw(); }); draw();
+    const wb = el.querySelector('#so-w'), wt = () => { wb.textContent = W.machines.on.sprinkler ? '關閉噴灌' : '啟動噴灌'; }; wt(); wb.onclick = () => { W.machines.on.sprinkler = !W.machines.on.sprinkler; wt(); }; el.querySelector('#so-u').onclick = () => app.setUnderground(true);
+    this.tick = () => { el.querySelector('#so-m').textContent = sensors.moist.toFixed(1) + '%'; el.querySelector('#so-t').textContent = sensors.temp.toFixed(1) + '°C'; el.querySelector('#so-l').textContent = sensors.level.toFixed(2) + ' m'; }; this.tick();
+  } };
+
+  /* 生長時間軸 */
+  P.growth = { title: '牛蒡 180 天', icon: 'sprout', render(el) {
+    const X = (d) => 34 + clamp(d, 0, 180) / 180 * 270, U = (c) => 100 - c * 0.72, D = (c) => 100 + c * 0.72, area = (f, Y) => { let p = `M${X(0)} 100`; for (let d = 0; d <= 180; d += 4) p += `L${X(d).toFixed(1)} ${Y(f(d)).toFixed(1)}`; return p + `L${X(180)} 100Z`; };
+    el.append(h(`<div class="stage"><b id="g-n"></b><span id="g-m"></span><p id="g-t"></p></div>
+    <div class="row tl"><button class="btn sq" id="g-p" aria-label="播放生長動畫">▶</button><input type="range" id="g-d" min="-130" max="180" step="1" aria-label="生長天數"></div>
+    <div class="ticks"><span>5 月綠肥</span><span style="left:42%">播種</span><span style="left:auto;right:0">採收</span></div>
+    <div class="tiles"><div><span>距播種</span><b id="g-day"></b></div><div><span>地上株高</span><b id="g-h"></b></div><div><span>地下根長</span><b id="g-r"></b></div></div>
+    <svg class="chart" viewBox="0 0 320 196" role="img" aria-label="株高與根長隨天數變化，兩者同步增加，第 180 天各約 1 公尺">
+      <g class="grid">${[50, 100].map((v) => `<path d="M34 ${U(v)}H304M34 ${D(v)}H304"/><text x="29" y="${U(v) + 3}">${v}</text><text x="29" y="${D(v) + 3}">${v}</text>`).join('')}</g>
+      <path d="${area(topHeight, U)}" fill="#4f9a45"/><path d="${area(rootLength, D)}" fill="#a8562f"/><path d="M34 100H304" stroke="#33261d" stroke-width="1.5"/>
+      <text x="40" y="24" class="lb">地上株高（公分）</text><text x="40" y="180" class="lb">地下根長（公分）</text><g id="g-c"><path d="M0 22V178" stroke="#33261d" stroke-dasharray="3 3"/><circle r="4.5" id="g-c1" fill="#4f9a45" stroke="#fff" stroke-width="2"/><circle r="4.5" id="g-c2" fill="#a8562f" stroke="#fff" stroke-width="2"/></g></svg>
+    <h4>南國日照</h4>${slider('g-s', '時刻', 6, 18, W.hour, 0.25, ' 時')}<p class="note" id="g-a"></p><p class="note">曲線為教學模型；日照依北緯 22.65 度與當日日期計算。</p>`));
+    const q = (s) => el.querySelector(s), inp = q('#g-d');
+    const set = (d, sun = true) => { W.setGrowth(d); inp.value = d; if (sun) W.setSun(d, W.hour); const g = [...GROWTH].reverse().find((s) => d >= s.from), a = topHeight(d), b = rootLength(d), t = dayToDate(d); q('#g-n').textContent = g.name; q('#g-m').textContent = g.month; q('#g-t').textContent = g.text; q('#g-day').textContent = d < 0 ? `前 ${-d} 天` : `第 ${d} 天`; q('#g-h').textContent = Math.round(a) + ' cm'; q('#g-r').textContent = Math.round(b) + ' cm'; q('#g-c').style.display = d < 0 ? 'none' : ''; q('#g-c').setAttribute('transform', `translate(${X(d)} 0)`); q('#g-c1').setAttribute('cy', U(a)); q('#g-c2').setAttribute('cy', D(b)); q('#g-a').textContent = `${t.getMonth() + 1} 月 ${t.getDate()} 日，太陽仰角 ${W.alt.toFixed(0)}°`; };
+    set(Math.round(W.gday)); let run = false, acc = 0; const pb = q('#g-p'), st = (v) => { run = v; pb.textContent = v ? '❚❚' : '▶'; };
+    inp.oninput = () => { st(false); set(+inp.value); }; pb.onclick = () => { if (+inp.value >= 180) set(-130); st(!run); };
+    q('#g-s').oninput = (e) => { q('#g-s-o').textContent = `${Math.floor(e.target.value)}:${String(e.target.value % 1 * 60).padStart(2, '0')}`; W.setSun(+inp.value, +e.target.value); set(+inp.value, false); };
+    this.frame = (dt) => { if (!run) return; acc += dt * 22; if (acc >= 1) { const d = Math.min(180, +inp.value + Math.floor(acc)); acc %= 1; set(d, d % 12 === 0); if (d >= 180) st(false); } };
+  } };
+
+  /* 輪作 */
+  P.rotation = { title: '歸來三寶輪作', icon: 'cycle', render(el) {
+    const PR = { good: ['burdock', 'scallion', 'jicama', 'burdock', 'scallion'], bad: Array(5).fill('burdock') };
+    el.append(h(`<p class="lead">替同一塊田安排五年作物，看看地力怎麼變化。</p><div class="row"><button class="btn" data-p="good">歸來三寶輪作</button><button class="btn ghost" data-p="bad">年年種牛蒡</button></div><div class="years"></div><p class="verdict"></p>
+    <h4>切換 3D 田區年份</h4><div class="seg" id="r-y">${[1, 2, 3].map((y) => `<button data-y="${y - 1}">第 ${y} 年</button>`).join('')}</div><p class="note">三塊田同時輪作，每年換位置。地力指數為教學模型。</p>
+    <h4>三寶的地下分工</h4><div class="roots"><div><i style="height:26px;background:#4f9a45"></i><b>青蔥</b><span>淺根約 30 公分</span></div><div><i style="height:36px;background:#8a6bb0"></i><b>豆薯</b><span>塊根與根瘤菌固氮</span></div><div><i style="height:92px;background:#a8562f"></i><b>牛蒡</b><span>主根約 1 公尺</span></div></div>`));
+    const draw = () => { const v = soilHealth(S.seq); el.querySelector('.years').innerHTML = S.seq.map((c, i) => `<div class="yr"><b>${v[i]}</b><div class="col" title="第 ${i + 1} 年 ${CROPS[c]}，地力 ${v[i]}"><i style="height:${v[i]}%"></i></div><button data-i="${i}" class="cp ${c}" aria-label="第 ${i + 1} 年作物，點擊更換">${CROPS[c]}</button><span>第 ${i + 1} 年</span></div>`).join(''); const e = v[4]; el.querySelector('.verdict').innerHTML = e >= 70 ? `<b>✓ 土地有恢復力。</b>作物輪流使用不同深度的養分，病蟲也不容易累積。` : e >= 45 ? `<b>△ 土地開始疲倦。</b>有些作物連著種，試著把它們錯開。` : `<b>✕ 出現連作障礙。</b>病菌與線蟲累積，牛蒡根變短、變黑、分岔。`; el.querySelectorAll('.cp').forEach((b) => b.onclick = () => { const k = Object.keys(CROPS), i = +b.dataset.i; S.seq[i] = k[(k.indexOf(S.seq[i]) + 1) % 3]; draw(); }); };
+    draw(); el.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { S.seq = [...PR[b.dataset.p]]; draw(); });
+    const yr = () => el.querySelectorAll('[data-y]').forEach((b) => b.classList.toggle('on', +b.dataset.y === S.year)); yr(); el.querySelectorAll('[data-y]').forEach((b) => b.onclick = () => { S.year = +b.dataset.y; const o = ['burdock', 'scallion', 'jicama']; W.setRotation([0, 1, 2].map((i) => o[(i + S.year) % 3])); yr(); });
+  } };
+
+  /* 醣化室 */
+  P.sugar = { title: '醣化室與冷泡原理', icon: 'flask', render(el) {
+    const K = [['inulin', '菊糖（長鏈）', '#b5482a'], ['oligo', '寡糖', '#2a78a8'], ['mono', '單醣', '#b8860b']];
+    el.append(h(`${slider('u-t', '溫度', 35, 95, S.temp, 1, ' °C')}${slider('u-h', '濕度', 30, 95, S.hum, 1, ' %')}${slider('u-n', '時間', 4, 72, S.hours, 1, ' 小時')}
+    <div class="legend">${K.map(([, n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}</div><div class="cw"><svg class="chart" viewBox="0 0 320 168" role="img" aria-label="醣類比例隨時間變化"></svg><div class="tip" hidden></div></div><div class="tiles" id="u-v"></div>
+    <div class="cups"><figure><svg viewBox="0 0 80 92"><path d="M12 10H68L62 86H18Z" fill="#eef5f6" stroke="#8aa"/><path d="M14 26H66L62 86H18Z" fill="#ead9b0" opacity=".5"/></svg><figcaption>未醣化，冷泡 5 分鐘<b>溶出約 12%</b></figcaption></figure><figure><svg viewBox="0 0 80 92"><path d="M12 10H68L62 86H18Z" fill="#eef5f6" stroke="#8aa"/><path id="u-c" d="M14 26H66L62 86H18Z"/></svg><figcaption>醣化後，冷泡 5 分鐘<b id="u-k"></b></figcaption></figure></div><p class="verdict" id="u-j"></p><p class="note">簡化反應模型，用來理解趨勢，非工廠配方或實測值。</p>`));
+    const q = (s) => el.querySelector(s), sv = q('svg.chart'), X = (t) => 34 + t / S.hours * 272, Y = (v) => 146 - v * 1.32;
+    const draw = () => { sg = sugarCurve(S.temp, S.hum, S.hours); W.live.sugarColor = sg.color; sv.innerHTML = `<g class="grid">${[0, 50, 100].map((v) => `<path d="M34 ${Y(v)}H306"/><text x="29" y="${Y(v) + 3}">${v}%</text>`).join('')}<text x="34" y="162" style="text-anchor:start">0</text><text x="306" y="162">${S.hours} 小時</text></g>` + K.map(([k, , c]) => `<path d="M${sg.pts.map((p) => X(p.t).toFixed(1) + ' ' + Y(p[k]).toFixed(1)).join('L')}" fill="none" stroke="${c}" stroke-width="2.4" stroke-linejoin="round"/>`).join('') + `<path id="u-x" d="M0 12V146" stroke="#33261d" stroke-dasharray="3 3" visibility="hidden"/>`;
+      q('#u-v').innerHTML = K.map(([k, n]) => `<div><span>${n.slice(0, 2)}</span><b>${sg.end[k].toFixed(0)}%</b></div>`).join(''); q('#u-k').textContent = `溶出約 ${sg.cold.toFixed(0)}%`; const c = q('#u-c'); c.setAttribute('fill', `hsl(${34 - sg.color * 14} 72% ${70 - sg.color * 40}%)`); c.setAttribute('opacity', 0.35 + sg.cold / 160);
+      q('#u-j').innerHTML = sg.scorch > 28 ? '<b>△ 過熱了。</b>顏色太深，可能帶焦苦味，請降低溫度或縮短時間。' : sg.taste >= 52 ? '<b>✓ 好喝！</b>長鏈菊糖已經變短，冷水就能泡出甜味。' : '<b>還差一點。</b>長鏈菊糖還很多，試著調高溫度、濕度，或延長時間。'; };
+    for (const [id, k, u] of [['u-t', 'temp', ' °C'], ['u-h', 'hum', ' %'], ['u-n', 'hours', ' 小時']]) q('#' + id).oninput = (e) => { S[k] = +e.target.value; q(`#${id}-o`).textContent = S[k] + u; draw(); }; draw();
+    const tip = q('.tip'); sv.onpointermove = (e) => { const b = sv.getBoundingClientRect(), i = clamp(Math.round(((e.clientX - b.left) / b.width * 320 - 34) / 272 * 48), 0, 48), p = sg.pts[i], x = q('#u-x'); x.setAttribute('visibility', 'visible'); x.setAttribute('transform', `translate(${X(p.t)} 0)`); tip.hidden = false; tip.style.left = clamp(X(p.t) / 320 * 100, 20, 78) + '%'; tip.innerHTML = `<b>${p.t.toFixed(0)} 小時</b>` + K.map(([k, n]) => `<br>${n.slice(0, 2)} ${p[k].toFixed(0)}%`).join(''); }; sv.onpointerleave = () => { tip.hidden = true; q('#u-x').setAttribute('visibility', 'hidden'); };
+  } };
+
+  /* 履歷 */
+  P.trace = { title: '三章一Q 查驗', icon: 'qr', render(el) {
+    el.append(h(`<div class="marks"><div><i style="background:#2f7a4b">有機</i><span>有機農產品</span></div><div><i style="background:#3d8f3a">TAP</i><span>產銷履歷</span></div><div><i style="background:#2d6f8f">CAS</i><span>優良農產品</span></div><div><i style="background:#333;border-radius:4px">QR</i><span>生產追溯</span></div></div><p class="lead">你是今天的查驗員。先掃描三包牛蒡，再選出最值得信任的一包。</p><div class="seg" id="t-s">${TRACE_PACKS.map((p, i) => `<button data-i="${i}">${p.name}</button>`).join('')}</div><div id="t-b"></div><p class="note">圖示與履歷內容均為教學示意，並非官方標章或真實批次資料。</p>`));
+    const body = el.querySelector('#t-b'), seen = new Set();
+    const show = (i) => { const p = TRACE_PACKS[i]; el.querySelectorAll('#t-s button').forEach((b, k) => b.classList.toggle('on', k === i)); body.innerHTML = `<div class="pack"><div class="qr">${qr(i)}<i></i></div><div><b>${p.name}</b><span>包裝標示：${p.marks.join('、')}</span><button class="btn" id="t-q">掃描追溯碼</button></div></div><div id="t-r"></div>`;
+      const reveal = () => { seen.add(i); body.querySelector('#t-r').innerHTML = `<p class="code">${p.code}</p><table>${p.rows.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table><button class="btn wide" id="t-k">我選這一包</button><p class="verdict" id="t-w"></p>`; body.querySelector('#t-k').onclick = () => { const w = body.querySelector('#t-w'); if (seen.size < 3) { w.innerHTML = `<b>先別急。</b>還有 ${3 - seen.size} 包沒有掃描，比較之後再決定。`; return; } w.innerHTML = `<b>${p.ok ? '✓ 查驗通過！' : '✕ 再想一想。'}</b>${p.why}`; if (p.ok) { progress.trace = true; progress.save(); } }; };
+      body.querySelector('#t-q').onclick = (e) => { e.target.disabled = true; body.querySelector('.qr').classList.add('scan'); setTimeout(() => { if (body.querySelector('.qr')) { body.querySelector('.qr').classList.remove('scan'); reveal(); } }, 1100); }; if (seen.has(i)) reveal(); };
+    el.querySelectorAll('#t-s button').forEach((b) => b.onclick = () => show(+b.dataset.i)); show(0);
+  } };
+  // 裝飾用圖樣，刻意不可掃描
+  const qr = (s) => { let o = ''; for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) { const c = (x < 4 && y < 4) || (x > 8 && y < 4) || (x < 4 && y > 8); if (c ? (x % 9 === 0 || x % 9 === 3 || y % 9 === 0 || y % 9 === 3 || 0) : Math.sin(x * 12.9 + y * 78.2 + s * 9) * 43758 % 1 > 0.05) o += `<rect x="${x}" y="${y}" width="1" height="1"/>`; } return `<svg viewBox="-1 -1 15 15" aria-hidden="true">${o}</svg>`; };
+
+  /* 音效 */
+  P.sound = { title: '田園聲音', icon: 'sound', render(el) {
+    const A = app.audio; el.append(h(`<p class="lead">聲音會隨鏡頭遠近變化。飛近採收機或水圳，聽聽看差別。</p>${[['master', '總音量'], ['wind', '田園風聲'], ['birds', '鳥鳴'], ['water', '灌溉水聲'], ['machine', '農機運轉聲']].map(([k, n]) => slider('a-' + k, n, 0, 100, Math.round(A.vol[k] * 100), 1, '')).join('')}<button class="btn wide ghost" id="a-m"></button><h4>導覽語音</h4><label class="sel"><span>語音</span><select id="a-v"></select></label><p class="note" id="a-n"></p>`));
+    for (const k in A.vol) el.querySelector('#a-' + k).oninput = (e) => { A.start(); A.vol[k] = e.target.value / 100; el.querySelector(`#a-${k}-o`).textContent = e.target.value; A.apply(); };
+    const m = el.querySelector('#a-m'), f = () => { m.textContent = A.muted ? '開啟環境音' : '關閉環境音'; }; f(); m.onclick = () => { A.start(); A.muted = !A.muted; A.apply(); f(); };
+    const N = app.narrator, s = el.querySelector('#a-v'), v = () => { s.innerHTML = N.voices.length ? N.voices.map((o) => `<option value="${o.voiceURI}" ${o === N.voice ? 'selected' : ''}>${o.name}</option>`).join('') : '<option>此裝置沒有中文語音</option>'; el.querySelector('#a-n').textContent = !N.voices.length ? '目前以字幕方式導覽。可在系統設定安裝「中文（台灣）」語音。' : N.hasTW ? '已使用台灣中文（zh-TW）語音。' : '找不到 zh-TW 語音，暫用其他中文語音。可在系統設定安裝「中文（台灣）」語音。'; }; v(); N.onVoices = v; s.onchange = () => N.setVoice(s.value);
+  } };
+
+  /* 任務 */
+  P.mission = { title: '守護員任務', icon: 'badge', render(el) {
+    let tab = this.tab ?? 'pass'; el.append(h(`<div class="seg" id="m-t"><button data-t="pass">探索護照</button><button data-t="quiz">學習挑戰</button><button data-t="cert">行動承諾</button></div><div id="m-b"></div>`)); const b = el.querySelector('#m-b');
+    const go = (t) => { this.tab = tab = t; el.querySelectorAll('#m-t button').forEach((x) => x.classList.toggle('on', x.dataset.t === t)); b.innerHTML = ''; ({ pass, quiz, cert })[t](); el.scrollTop = 0; };
+    const pass = () => { const np = Object.keys(PEOPLE); b.append(h(`<p class="lead">走訪 ${STATIONS.length} 個站點，並和 ${np.length} 位在地人物聊天。</p><div class="stamps">${STATIONS.map((s, i) => `<button data-s="${i}" class="${progress.visited.includes(s.id) ? 'on' : ''}" style="--c:${PHASES[s.phase].color}"><b>${progress.visited.includes(s.id) ? '✓' : i + 1}</b>${s.title}</button>`).join('')}</div><h4>人物 ${progress.met.length} / ${np.length}</h4><div class="stamps">${np.map((k) => `<button data-n="${k}" class="${progress.met.includes(k) ? 'on' : ''}" style="--c:${PEOPLE[k].color}"><b>${progress.met.includes(k) ? '✓' : '？'}</b>${PEOPLE[k].name}</button>`).join('')}</div>`)); b.querySelectorAll('[data-s]').forEach((x) => x.onclick = () => app.goto(+x.dataset.s)); b.querySelectorAll('[data-n]').forEach((x) => x.onclick = () => app.meet(x.dataset.n)); };
+    const quiz = () => { b.append(h(QUIZ.map((q, i) => `<fieldset class="q" data-i="${i}"><legend><em style="background:${PHASES[q.p].color}">${PHASES[q.p].name}</em>${q.q}</legend>${q.o.map((o, k) => `<button data-k="${k}">${o}</button>`).join('')}<p hidden></p></fieldset>`).join(''))); b.append(h(`<p class="verdict" id="q-s"></p>`));
+      const paint = () => { let n = 0; b.querySelectorAll('.q').forEach((f, i) => { const a = progress.quiz[i], q = QUIZ[i], p = f.querySelector('p'); f.querySelectorAll('button').forEach((x, k) => { x.classList.toggle('ok', a === q.a && k === a); x.classList.toggle('no', a !== undefined && a !== q.a && k === a); }); p.hidden = a === undefined; if (a !== undefined) p.textContent = (a === q.a ? '✓ 答對了。' : '✕ 再試一次。') + (a === q.a ? q.e : ''); if (a === q.a) n++; }); b.querySelector('#q-s').innerHTML = `<b>答對 ${n} / ${QUIZ.length}</b>${n === QUIZ.length ? '全部完成，去寫下行動承諾吧！' : ''}`; }; paint(); b.querySelectorAll('.q button').forEach((x) => x.onclick = () => { progress.quiz[x.parentElement.dataset.i] = +x.dataset.k; progress.save(); paint(); }); };
+    const cert = () => { const own = progress.own ?? ''; b.append(h(`<p class="lead">選出你真的做得到的事，再寫下名字，製作守護員證書。</p><div class="pl">${PLEDGES.map((p, i) => `<label><input type="checkbox" value="${i}" ${progress.pledge.includes(i) ? 'checked' : ''}><span>${p}</span></label>`).join('')}</div><label class="tx"><span>我想守護的家鄉農產（可不填）</span><input id="c-o" maxlength="18" placeholder="例如：屏東的紅豆"></label><label class="tx"><span>守護員姓名</span><input id="c-n" maxlength="12" placeholder="可寫暱稱"></label><button class="btn wide" id="c-g">製作證書</button><p class="verdict" id="c-m"></p><div id="c-p"></div><p class="note">資料只存在這台裝置，不會上傳。</p>`)); const q = (s) => b.querySelector(s); q('#c-o').value = own; q('#c-n').value = progress.name; b.querySelectorAll('.pl input').forEach((c) => c.onchange = () => { progress.pledge = [...b.querySelectorAll('.pl input:checked')].map((x) => +x.value); progress.save(); });
+      q('#c-g').onclick = () => { progress.name = q('#c-n').value.trim(); progress.own = q('#c-o').value.trim(); progress.save(); if (!progress.name || !progress.pledge.length) { q('#c-m').innerHTML = '<b>還差一步。</b>請至少選一項承諾，並寫下名字。'; return; } q('#c-m').innerHTML = ''; const cv = certificate(); q('#c-p').innerHTML = ''; const im = new Image(); im.alt = '牛蒡守護員證書'; im.src = cv.toDataURL('image/png'); const a = document.createElement('a'); a.className = 'btn wide'; a.textContent = '下載證書圖片'; a.download = '歸來牛蒡守護員證書.png'; a.href = im.src; q('#c-p').append(im, a); app.cheer(); }; };
+    el.querySelectorAll('#m-t button').forEach((x) => x.onclick = () => go(x.dataset.t)); go(tab);
+  } };
+  function certificate() {
+    const c = document.createElement('canvas'); c.width = 1400; c.height = 990; const g = c.getContext('2d'); g.fillStyle = '#f4f8f1'; g.fillRect(0, 0, 1400, 990);
+    [['#5b3222', 800], ['#a5482c', 838], ['#8d4a33', 912]].forEach(([k, y]) => { g.fillStyle = k; g.beginPath(); g.moveTo(0, 990); for (let x = 0; x <= 1400; x += 10) g.lineTo(x, y + Math.sin(x * 0.011 + y) * 9); g.lineTo(1400, 990); g.fill(); });
+    for (let i = 0; i < 9; i++) { const x = 90 + i * 152, l = 80 + (i * 37 % 60); g.strokeStyle = '#ecd0a6'; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, 800); g.quadraticCurveTo(x + 5, 800 + l * 0.6, x - 2, 800 + l); g.stroke(); g.fillStyle = i % 2 ? '#4f9a45' : '#3b7c38'; for (const a of [-0.9, -0.3, 0.3, 0.9]) { g.save(); g.translate(x, 800); g.rotate(a); g.beginPath(); g.ellipse(0, -44, 14, 34, 0, 0, 7); g.fill(); g.restore(); } }
+    g.textAlign = 'center'; g.fillStyle = '#2b1d15'; g.font = `800 78px ${FONT}`; g.fillText('歸來牛蒡守護員', 700, 150); g.font = `500 30px ${FONT}`; g.fillText('飛閱牛蒡種植・屏東市歸來牛蒡原鄉', 700, 206); g.fillStyle = '#a5482c'; g.font = `800 88px ${FONT}`; g.fillText(progress.name, 700, 340); g.fillStyle = '#2b1d15'; g.font = `500 32px ${FONT}`; g.fillText('認識土地、理解堅持，並承諾做到：', 700, 408);
+    g.textAlign = 'left'; g.font = `600 31px ${FONT}`; progress.pledge.forEach((p, i) => g.fillText('✓ ' + PLEDGES[p], 370, 468 + i * 48)); g.textAlign = 'center'; if (progress.own) { g.fillStyle = '#7a4a90'; g.fillText(`我想守護的家鄉農產：${progress.own}`, 700, 480 + progress.pledge.length * 48); } const d = new Date(); g.fillStyle = '#5b4a3e'; g.font = `500 24px ${FONT}`; g.textAlign = 'right'; g.fillText(`${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`, 1330, 70); return c;
+  }
+
+  /* 場景中的即時螢幕 */
+  let tk = 9, tm = 0;
+  function screens() {
+    const s = W.live.soil, g = s.cv.getContext('2d'); g.fillStyle = '#10211c'; g.fillRect(0, 0, 512, 288); g.fillStyle = '#9fe0b8'; g.textAlign = 'left'; g.font = `700 30px ${FONT}`; g.fillText('歸來紅砂土監測站（模擬）', 24, 44); [['土壤水分', sensors.moist.toFixed(1) + ' %', sensors.moist / 45, '#4fb3e8'], ['土壤溫度', sensors.temp.toFixed(1) + ' °C', sensors.temp / 40, '#f0b45a'], ['地下水位', sensors.level.toFixed(2) + ' m', 1 + sensors.level / 14, '#6fd3c0']].forEach(([n, v, k, c], i) => { const y = 92 + i * 66; g.fillStyle = '#e8f3ec'; g.font = `500 27px ${FONT}`; g.fillText(n, 24, y); g.textAlign = 'right'; g.font = `700 32px ${FONT}`; g.fillText(v, 488, y); g.textAlign = 'left'; g.fillStyle = '#24423a'; g.fillRect(24, y + 14, 464, 12); g.fillStyle = c; g.fillRect(24, y + 14, 464 * clamp(k, 0, 1), 12); }); s.tex.needsUpdate = true;
+    const u = W.live.sugar, q = u.cv.getContext('2d'), on = W.machines.on.sugarroom; q.fillStyle = '#1c1426'; q.fillRect(0, 0, 512, 288); q.fillStyle = '#d9b8ef'; q.textAlign = 'left'; q.font = `700 30px ${FONT}`; q.fillText('牛蒡醣化室（模擬）', 24, 44); q.fillStyle = '#fff'; q.font = `800 62px ${FONT}`; q.fillText((on ? S.temp + Math.sin(tm) * 0.4 : 27).toFixed(1) + '°C', 24, 124); q.fillText((on ? S.hum + Math.cos(tm * 0.8) * 0.7 : 58).toFixed(0) + '%', 300, 124); q.font = `500 25px ${FONT}`; q.fillText(on ? '溫度' : '停機中', 24, 158); q.fillText('濕度', 300, 158); [['inulin', '#e07a58'], ['oligo', '#5aaee0'], ['mono', '#e5bb45']].reduce((x, [k, c]) => { const w = 464 * sg.end[k] / 100; q.fillStyle = c; q.fillRect(x, 186, Math.max(0, w - 3), 34); return x + w; }, 24); q.fillStyle = '#eee'; q.fillText(`菊糖 ${sg.end.inulin.toFixed(0)}　寡糖 ${sg.end.oligo.toFixed(0)}　單醣 ${sg.end.mono.toFixed(0)}`, 24, 262); u.tex.needsUpdate = true;
+  }
+  return { P, tick(dt, cur) { tm += dt; tk += dt; P[cur]?.frame?.(dt); sensors.moist += ((W.machines.on.sprinkler ? 26 : 11.5) - sensors.moist) * dt * 0.05 + (Math.random() - 0.5) * dt * 0.4; sensors.level += ((W.machines.on.sprinkler ? -7.35 : -7.05) - sensors.level) * dt * 0.04; sensors.temp = 24 + Math.sin(tm * 0.05) * 0.8; if (tk > 0.6) { tk = 0; screens(); if (cur === 'soil') P.soil.tick?.(); } } };
+}
