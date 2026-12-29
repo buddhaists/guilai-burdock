@@ -1,5 +1,5 @@
 // 離線快取。更新網站內容後，請把版本號加一，使用者下次開啟就會換新。
-const CACHE = 'guilai-burdock-v2';
+const CACHE = 'guilai-burdock-v3';
 const FILES = ['./', 'index.html', 'manifest.json', 'css/style.css',
   'js/main.js', 'js/kit.js', 'js/content.js', 'js/model.js', 'js/world.js', 'js/flora.js', 'js/people.js', 'js/machines.js', 'js/buildings.js', 'js/audio.js', 'js/narration.js', 'js/panels.js', 'js/landmarks.js', 'js/quiz.js', 'js/i18n/zh.js', 'js/i18n/en.js',
   'vendor/three.module.min.js', 'vendor/OrbitControls.js', 'vendor/BufferGeometryUtils.js', 'vendor/gsap.min.js', 'vendor/tone.min.js',

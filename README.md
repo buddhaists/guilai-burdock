@@ -164,7 +164,7 @@ git push -u origin main
 
 ### 更新內容後
 
-修改檔案後，請把 `sw.js` 第一行的版本號加一（`v2` → `v3`），離線快取才會完整換新。
+修改檔案後，請把 `sw.js` 第一行的版本號加一（`v3` → `v4`），離線快取才會完整換新。
 
 ### 安裝成 App
 
@@ -220,6 +220,8 @@ git push -u origin main
 
 ---
 
-## 八、授權
+## 八、著作權與授權
+
+© 2026 屏東縣復興國小 buddhaists。本網站的程式、文字與 3D 場景著作權屬上述著作權人所有。
 
 `vendor/` 內的函式庫依各自條款使用：Three.js 與 Tone.js 為 MIT 授權，GSAP 依 [GSAP Standard License](https://gsap.com/standard-license)。
