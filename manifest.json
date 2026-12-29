@@ -1,7 +1,7 @@
 {
   "name": "飛閱牛蒡種植｜屏東市歸來牛蒡原鄉",
   "short_name": "飛閱牛蒡",
-  "description": "屏東市歸來牛蒡原鄉 3D 地景語音導覽，支援離線瀏覽。",
+  "description": "屏東市歸來牛蒡原鄉中英雙語 3D 飛閱導覽：20 個站點、9 個互動儀表板，支援離線瀏覽。Bilingual 3D tour of Guilai, the home of Taiwanese burdock.",
   "lang": "zh-Hant-TW",
   "id": "./",
   "start_url": "./index.html",

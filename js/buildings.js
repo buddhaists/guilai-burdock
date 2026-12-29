@@ -41,7 +41,7 @@ function temple(scene, clickable) {
   for (const s of [-1, 1]) { b.box(1, 0.9, 1.5, stone, [s * 6, 0.55, 9.6]).add(new THREE.SphereGeometry(0.42, 12, 9), '#aaa597', [s * 6, 1.45, 9.5], undefined, 'matte', [0.9, 1.1, 1.2]).add(new THREE.SphereGeometry(0.4, 12, 9), '#aaa597', [s * 6, 2.05, 9.85]); for (let i = 0; i < 9; i++) b.add(new THREE.SphereGeometry(0.13, 7, 5), '#98937f', [s * 6 + Math.cos(i * 0.7) * 0.38, 2.05 + Math.sin(i * 0.7) * 0.38, 9.7]); for (const x of [-0.25, 0.25]) b.cyl(0.11, 0.13, 0.6, '#aaa597', [s * 6 + x, 1.25, 10.05]); }
   for (let i = -4; i <= 4; i++) if (i) b.add(new THREE.SphereGeometry(0.33, 14, 10), '#d8301f', [i * 2.2, 5.15, 6.6], undefined, 'paint', [1, 0.85, 1]).cyl(0.13, 0.13, 0.07, '#e8b02c', [i * 2.2, 5.43, 6.6], undefined, 'paint').cyl(0.03, 0.05, 0.3, '#e8b02c', [i * 2.2, 4.72, 6.6]);
   b.build(g);
-  const s1 = sign('歸來慈天宮', { w: 4.6, h: 1.1, bg: '#1f2a44', fg: '#f3cf63' }); s1.position.set(0, 5.3, 6.62); g.add(s1);
+  const s1 = sign('歸來慈天宮', { w: 4.6, h: 1.1, bg: '#1f2a44', fg: '#f3cf63', sub: 'Citian Temple' }); s1.position.set(0, 5.3, 6.62); g.add(s1);
   // 不虛構對聯文字：以三寶圖示代表，現地文字留給學生查找
   const deco = canvasTex(128, 768, (c) => { c.fillStyle = '#8f2417'; c.fillRect(0, 0, 128, 768); c.strokeStyle = '#e8b02c'; c.lineWidth = 6; c.strokeRect(10, 10, 108, 748); c.lineCap = 'round';
     c.strokeStyle = '#7fc07a'; c.lineWidth = 9; for (const d of [-16, 0, 16]) { c.beginPath(); c.moveTo(64 + d * 0.3, 220); c.quadraticCurveTo(64 + d, 130, 64 + d * 1.9, 60); c.stroke(); } c.strokeStyle = '#f5f0dc'; c.beginPath(); c.moveTo(64, 215); c.lineTo(64, 250); c.stroke();
@@ -72,8 +72,8 @@ function factory(scene, on, clickable, live) {
   for (const x of [-58, -52]) b.box(3, 0.06, 0.25, '#fffbe8', [x, 5.2, -44], undefined, 'glow');
   b.box(1.4, 0.9, 0.8, '#d6dadb', [-49.6, 0.6, -50.5], undefined, 'metal').box(5, 0.9, 1.2, '#d6dadb', [-55, 0.6, -51], undefined, 'metal'); for (let i = 0; i < 10; i++) b.box(0.3, 0.42, 0.18, i % 2 ? '#8a5a36' : '#2f7a4b', [-57 + i * 0.44, 1.27, -51]);
   b.build(g);
-  const s1 = sign('歸來農產品初級加工場', { w: 13, h: 1.3, bg: '#2f5f4d', px: 80 }); s1.position.set(-55, 6.1, -35.1); g.add(s1);
-  for (const [t, x, z, w] of [['冷藏庫', -68.4, -41.25, 2.4], ['牛蒡專用醣化室', -37, -38.08, 4]]) { const s = sign(t, { w, h: 0.44, bg: t[0] === '冷' ? '#2d6f8f' : '#7a4a90' }); s.position.set(x, t[0] === '冷' ? 3.2 : 3.6, z + 0.02); g.add(s); }
+  const s1 = sign('屏東首座農產品初級加工場', { w: 13, h: 1.5, bg: '#2f5f4d', px: 90, sub: 'Primary Processing Plant for Farm Products' }); s1.position.set(-55, 6.1, -35.1); g.add(s1);
+  for (const [t, x, z, w] of [['低溫冷藏庫', -68.4, -41.25, 2.6], ['牛蒡專用醣化室', -37, -38.08, 4]]) { const s = sign(t, { w, h: 0.5, px: 200, sub: t[0] === '低' ? 'Cold Storage' : 'Saccharification Room', bg: t[0] === '低' ? '#2d6f8f' : '#7a4a90' }); s.position.set(x, t[0] === '低' ? 3.2 : 3.6, z + 0.02); g.add(s); }
   // 冷藏庫滑門
   const door = new THREE.Mesh(new THREE.BoxGeometry(3, 2.75, 0.14), new THREE.MeshStandardMaterial({ color: '#b9cbd4', metalness: 0.4, roughness: 0.4 })); door.position.set(-68.4, 1.55, -41.2); door.castShadow = true; g.add(door); clickable(door, 'object', 'coldroom', [6.6, 3.4, 1.4], [0, 0.2, 0]);
   // 托盤上的牛蒡片：顏色隨醣化程度加深
@@ -98,7 +98,7 @@ function factory(scene, on, clickable, live) {
   };
 }
 
-function kitchen(scene) {
+function kitchen(scene, clickable) {
   const b = new Batch(), wood = '#8b5e3c'; b.at(-112, 0, -44); b.box(22, 0.25, 15, '#c9b79b', [0, 0.1, 0], undefined, 'matte').panel(20, 0.05, 13, '#d8a47a', [0, 0.25, 0], undefined, 'brick');
   for (const x of [-9.5, -3.2, 3.2, 9.5]) for (const z of [-6, 6]) b.cyl(0.17, 0.19, 4.2, wood, [x, 2.3, z], undefined, 'matte', 10);
   b.box(20.6, 0.25, 0.25, wood, [0, 4.4, -6]).box(20.6, 0.25, 0.25, wood, [0, 4.4, 6]); for (let i = 0; i < 9; i++) for (const s of [-1, 1]) b.box(0.13, 0.2, 7.8, wood, [-9.6 + i * 2.4, 5.35, s * 3.5], [s * 0.29, 0, 0]);
@@ -111,10 +111,16 @@ function kitchen(scene) {
   for (const [x, z] of [[-4, 0.5], [3, 0.5]]) {
     b.box(4.4, 0.09, 1.5, '#caa06a', [x, 1.02, z]).box(4.5, 0.02, 0.9, '#f1ece0', [x, 1.075, z]); for (const a of [-1, 1]) for (const c of [-1, 1]) b.box(0.1, 0.8, 0.1, wood, [x + 2 * a, 0.6, z + 0.6 * c]);
     for (const c of [1.35]) b.box(3.8, 0.07, 0.35, wood, [x, 0.7, z + c]).box(0.08, 0.5, 0.3, wood, [x - 1.6, 0.45, z + c]).box(0.08, 0.5, 0.3, wood, [x + 1.6, 0.45, z + c]);
-    const roll = x < 0; for (let p = 0; p < 3; p++) { const X = x - 1.4 + p * 1.4; b.cyl(0.3, 0.24, 0.04, '#fff', [X, 1.1, z], undefined, 'paint', 22); if (roll) for (let i = 0; i < 6; i++) b.add(new THREE.CapsuleGeometry(0.037, 0.2, 3, 8), i % 2 ? '#d99a45' : '#c98534', [X - 0.13 + (i % 3) * 0.12, 1.15 + (i > 2 ? 0.06 : 0), z], [Math.PI / 2, 0, 0.1]); else for (let i = 0; i < 7; i++) b.cyl(0.075, 0.085, 0.06, i % 2 ? '#c9b189' : '#d8c5a0', [X + Math.cos(i * 1.05) * (i ? 0.16 : 0), 1.15, z + Math.sin(i * 1.05) * (i ? 0.16 : 0)], undefined, 'matte', 12); }
+    const roll = x < 0; for (let p = 0; p < 3; p++) { const X = x - 1.4 + p * 1.4; b.cyl(0.3, 0.24, 0.04, '#fff', [X, 1.1, z], undefined, 'paint', 22); if (roll) { for (let i = 0; i < 4 + p; i++) b.cyl(0.17, 0.17, 0.035, i % 2 ? '#d9a04e' : '#c98938', [X + (i % 2) * 0.02, 1.14 + i * 0.037, z], undefined, 'matte', 20); b.box(0.07, 0.03, 0.07, '#ffe9a0', [X, 1.16 + (4 + p) * 0.037, z], [0, 0.4, 0]); } else if (p === 0) for (let i = 0; i < 6; i++) b.add(new THREE.CapsuleGeometry(0.037, 0.2, 3, 8), i % 2 ? '#d99a45' : '#c98534', [X - 0.13 + (i % 3) * 0.12, 1.15 + (i > 2 ? 0.06 : 0), z], [Math.PI / 2, 0, 0.1]); else for (let i = 0; i < 7; i++) b.cyl(0.075, 0.085, 0.06, i % 2 ? '#c9b189' : '#d8c5a0', [X + Math.cos(i * 1.05) * (i ? 0.16 : 0), 1.15, z + Math.sin(i * 1.05) * (i ? 0.16 : 0)], undefined, 'matte', 12); }
     for (let i = 0; i < 5; i++) b.cyl(0.024, 0.014, 0.9, '#6a432c', [x + 1.7, 1.12, z - 0.3 + i * 0.06], [0, 0.1 * i, Math.PI / 2], 'matte', 7); b.cyl(0.16, 0.11, 0.1, '#3f7d8c', [x - 0.7, 1.13, z + 0.32], undefined, 'paint', 16);
   }
-  b.build(scene); const s = sign('歸來社區食農體驗空間', { w: 9, h: 1, bg: '#7a4a2a', px: 96 }); s.position.set(-112, 4.15, -37.75); scene.add(s);
+  // 電煎盤與麵糊
+  b.box(0.8, 0.1, 0.5, '#2c3033', [-4.7, 1.13, 0.28], undefined, 'paint'); for (const x of [-4.88, -4.52]) b.cyl(0.13, 0.13, 0.025, '#e0b566', [x, 1.195, 0.28], undefined, 'matte', 18); b.cyl(0.19, 0.12, 0.16, '#e9eef0', [-2.45, 1.16, 0.3], undefined, 'paint', 18).cyl(0.17, 0.17, 0.02, '#ecd9a8', [-2.45, 1.235, 0.3], undefined, 'matte', 18);
+  // 有機貨架（面向東）
+  b.box(0.06, 2.1, 3.4, '#6f5335', [-9.45, 1.3, -2.2]); for (let k = 0; k < 4; k++) { b.box(0.55, 0.05, 3.4, '#a97c4c', [-9.15, 0.45 + k * 0.52, -2.2]); for (let i = 0; i < 9; i++) { const z = -3.7 + i * 0.375, c = ['#7a4a90', '#2f7a4b', '#b8562f', '#c79a35'][k]; if (k === 3) b.cyl(0.05, 0.06, 0.3, '#5b3016', [-9.1, 0.63 + k * 0.52, z], undefined, 'paint', 10).cyl(0.025, 0.025, 0.08, c, [-9.1, 0.82 + k * 0.52, z], undefined, 'paint', 8); else if (k === 1) b.cyl(0.09, 0.09, 0.22, '#e8d8b0', [-9.1, 0.59 + k * 0.52, z], undefined, 'paint', 14).cyl(0.095, 0.095, 0.04, c, [-9.1, 0.72 + k * 0.52, z], undefined, 'paint', 14); else b.box(0.12, 0.3, 0.24, c, [-9.1, 0.63 + k * 0.52, z], undefined, 'paint').box(0.005, 0.11, 0.17, '#fbf7ea', [-9.035, 0.66 + k * 0.52, z]); } }
+  const sh = sign('里仁有機專區', { w: 3.2, h: 0.55, bg: '#2f7a4b', px: 170, sub: 'Leezen Organic Shelf' }); sh.position.set(-121.05, 2.75, -46.2); sh.rotation.y = Math.PI / 2; scene.add(sh);
+  const so = new THREE.Object3D(); so.position.set(-121.2, 0, -46.2); scene.add(so); clickable(so, 'object', 'shelf', [0.9, 2.6, 3.6], [0, 1.4, 0]);
+  b.build(scene); const s = sign('歸來社區食農料理體驗空間', { w: 9, h: 1.1, bg: '#7a4a2a', px: 110, sub: 'Community Food & Farming Kitchen' }); s.position.set(-112, 4.15, -37.75); scene.add(s);
   const s2 = sign('共識・共事・一家人', { w: 7, h: 1, bg: '#a8462a', px: 96 }); s2.position.set(-115, 3, -50.24); scene.add(s2);
 }
 
@@ -122,7 +128,7 @@ function market(scene, clickable) {
   const b = new Batch(); b.at(-14, 0, 24); b.box(12, 0.08, 9, '#c0b39c', [0, 0.05, 0]); for (const x of [-4, 4]) for (const z of [-1.8, 1.8]) b.cyl(0.05, 0.05, 2.9, '#ddd', [x, 1.5, z], undefined, 'metal'); for (let i = 0; i < 8; i++) b.box(1.08, 0.05, 4.6, i % 2 ? '#f4f1e8' : '#2f7a4b', [-3.78 + i * 1.08, 3, 0], [0.12, 0, 0], 'cloth').box(1.08, 0.4, 0.04, i % 2 ? '#f4f1e8' : '#2f7a4b', [-3.78 + i * 1.08, 2.55, 2.3], undefined, 'cloth');
   b.box(7.4, 0.9, 1.3, '#a87848', [0, 0.5, 0.9]).box(7.6, 0.07, 1.5, '#caa06a', [0, 0.98, 0.9]); for (let q = 0; q < 3; q++) { const x = -2.5 + q * 1.25; b.box(1.1, 0.16, 0.9, '#8b5e3c', [x, 1.1, 0.9], [0.18, 0, 0]); for (let i = 0; i < 8; i++) b.cyl(0.026, 0.018, 0.85, q === 1 ? '#c9a070' : '#5f3f2a', [x - 0.42 + i * 0.12, 1.23, 0.9], [Math.PI / 2 + 0.18, 0, 0], 'matte', 7); }
   for (let i = 0; i < 12; i++) b.box(0.24, 0.36, 0.14, i % 2 ? '#7a4a90' : '#b5482a', [1.5 + (i % 6) * 0.36, 1.2 + (i > 5 ? 0.1 : 0), i > 5 ? 0.55 : 1.05]); for (let i = 0; i < 9; i++) b.cyl(0.07, 0.07, 0.03, '#4f8f4a', [-0.2, 1.1, 0.5 + i * 0.09]);
-  b.build(scene); const s = sign('產地直售・三章一Q', { w: 5.4, h: 0.62, bg: '#a8462a', px: 110 }); s.position.set(-14, 3.5, 26.2); scene.add(s);
+  b.build(scene); const s = sign('產地直售・三章一Q', { w: 5.4, h: 0.8, bg: '#a8462a', px: 130, sub: 'Farm Stand: Three Labels, One Q' }); s.position.set(-14, 3.5, 26.2); scene.add(s);
   // 三章一Q 立牌：示意色塊，不複製官方標章
   const bd = canvasTex(768, 512, (c) => { c.fillStyle = '#f7faf5'; c.fillRect(0, 0, 768, 512); c.fillStyle = '#2f5f4d'; c.fillRect(0, 0, 768, 92); c.fillStyle = '#fff'; c.font = `700 50px ${FONT}`; c.textAlign = 'center'; c.fillText('認識三章一Q', 384, 64); [['有機農產品', '#2f7a4b', '有機'], ['產銷履歷', '#3d8f3a', 'TAP'], ['優良農產品', '#2d6f8f', 'CAS'], ['生產追溯', '#333', 'QR']].forEach(([n, k, m], i) => { const x = 104 + i * 187; c.fillStyle = k; c.beginPath(); if (i < 3) c.arc(x, 235, 72, 0, 7); else c.rect(x - 66, 169, 132, 132); c.fill(); c.fillStyle = '#fff'; c.font = `700 48px ${FONT}`; c.fillText(m, x, 252); c.fillStyle = '#23302a'; c.font = `600 32px ${FONT}`; c.fillText(n, x, 358); }); c.font = `500 28px ${FONT}`; c.fillText('看標章、掃一掃、查來源（圖示為教學示意）', 384, 450); });
   const m = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.4, 0.1), [0, 0, 0, 0, 1, 0].map((f) => f ? new THREE.MeshStandardMaterial({ map: bd, roughness: 0.6 }) : new THREE.MeshStandardMaterial({ color: '#5d6b62' }))); m.position.set(-20.6, 1.85, 24.6); m.rotation.y = 0.35; m.castShadow = true; scene.add(m);
@@ -145,4 +151,4 @@ function village(scene) {
   return spots;
 }
 
-export function createBuildings(scene, on, clickable, live) { temple(scene, clickable); kitchen(scene); market(scene, clickable); const spots = village(scene); return { spots, update: factory(scene, on, clickable, live) }; }
+export function createBuildings(scene, on, clickable, live) { temple(scene, clickable); kitchen(scene, clickable); market(scene, clickable); const spots = village(scene); return { spots, update: factory(scene, on, clickable, live) }; }

@@ -1,5 +1,5 @@
-// 會動的機具：曳引機、採收機、噴灌、除草機、加工輸送帶
-import { THREE, Batch, MAT, LOW, rng, noise, clamp, lerp, smooth, canvasTex, plantMaterial, mat4, grain, tint, mergeGeometries, weld } from './kit.js';
+// 會動的機具：曳引機、採收機、噴灌、種子帶播種機、加工輸送帶
+import { THREE, Batch, MAT, LOW, rng, noise, clamp, lerp, smooth, canvasTex, plantMaterial, mat4, grain, tint, mergeGeometries, weld, sign } from './kit.js';
 import { burdockTop, burdockRoot } from './flora.js';
 import { makePerson, animatePerson } from './people.js';
 
@@ -27,10 +27,11 @@ class WorkField {
     const k = clamp(Math.floor((z - this.z0) / this.P), 0, this.lanes - 1), dz = z - this.laneZ(k), s = this.X - x, done = k < this.lane || (k === this.lane && s > 0);
     let y, wet = 0;
     if (this.mode === 'till') {
-      y = done ? 0.1 + (noise(x * 2.3, z * 2.3) - 0.35) * 0.32 : 0.02 + noise(x * 0.8, z) * 0.05; wet = done ? 0.75 : -1;
+      y = done ? 0.02 + 0.3 * smooth(0.46, 0.2, Math.abs(((dz + 1.5) % 1) - 0.5)) + (noise(x * 2.3, z * 2.3) - 0.5) * 0.12 : 0.02 + noise(x * 0.8, z) * 0.05; wet = done ? 0.75 : -1;
     } else { y = done ? 0.02 + noise(x * 1.7, z * 1.9) * 0.14 : 0.24 * smooth(0.72, 0.3, Math.abs(dz)) + noise(x * 3, z * 3) * 0.03; wet = done ? 0.55 : 0; }
     const L = this.mode === 'till' ? 3.4 : 8.5;
-    if (k === this.lane && s > 0 && s < L + 3) { const d = smooth(0, 0.7, s) * (1 - smooth(L, L + 3, s)), c = smooth(0.52, 0.27, Math.abs(dz)); y = lerp(y, -1.08, d * c) + d * smooth(0.3, 0.6, Math.abs(dz)) * smooth(1.05, 0.7, Math.abs(dz)) * 0.26; wet = Math.max(wet, d); }
+    if (this.mode === 'till' && k === this.lane && s > 0 && s < L + 3) { const u = Math.abs(((dz + 1.5) % 1) - 0.5), d = smooth(0, 0.7, s) * (1 - smooth(L, L + 3, s)); y = lerp(y, -1.02, d * smooth(0.42, 0.12, u)) + d * smooth(0.3, 0.5, u) * 0.2; wet = Math.max(wet, d); }
+    else if (k === this.lane && s > 0 && s < L + 3) { const d = smooth(0, 0.7, s) * (1 - smooth(L, L + 3, s)), c = smooth(0.52, 0.27, Math.abs(dz)); y = lerp(y, -1.08, d * c) + d * smooth(0.3, 0.6, Math.abs(dz)) * smooth(1.05, 0.7, Math.abs(dz)) * 0.26; wet = Math.max(wet, d); }
     this.wet = wet; return y;
   }
   refresh(j0, j1) {
@@ -93,7 +94,11 @@ function makeTractor() {
   b.box(1.3, 0.12, 0.12, '#555', [-2, 0.75, 0.35], [0, 0, -0.08]).box(1.3, 0.12, 0.12, '#555', [-2, 0.75, -0.35], [0, 0, -0.08]).box(0.5, 0.5, 1.5, '#e0a321', [-2.7, 0.95, 0], undefined, 'paint').box(0.9, 0.28, 0.06, '#d9a52b', [-3.1, 0.28, 0.62], undefined, 'paint').box(0.9, 0.28, 0.06, '#d9a52b', [-3.1, 0.28, -0.62], undefined, 'paint');
   b.build(g);
   const ws = [[-0.9, 0.98, 0.92, 0.98, 0.46], [-0.9, 0.98, -0.92, 0.98, 0.46], [1.65, 0.64, 0.74, 0.64, 0.32], [1.65, 0.64, -0.74, 0.64, 0.32]].map(([x, y, z, r, w]) => { const m = wheel(r, w); m.position.set(x, y, z); m.userData.r = r; g.add(m); return m; });
-  const boom = digBoom(1.95); boom.position.set(-2.95, 0.95, 0); boom.rotation.z = -0.12; g.add(boom);
+  // 三組深耕犁與後方作畦器，隨升降臂一起起落
+  const boom = new THREE.Group(), arms = [-1, 0, 1].map((z) => { const a = digBoom(1.9); a.position.z = z; a.rotation.z = -0.12; boom.add(a); return a; }), rb = new Batch();
+  rb.box(0.22, 0.22, 2.7, '#e0a321', [0, 0.05, 0], undefined, 'paint').box(1.5, 0.1, 0.1, '#e0a321', [-0.85, 0.02, 0.5], undefined, 'paint').box(1.5, 0.1, 0.1, '#e0a321', [-0.85, 0.02, -0.5], undefined, 'paint').box(0.14, 0.14, 2.9, '#e0a321', [-1.55, 0, 0], undefined, 'paint');
+  for (const z of [-1, 0, 1]) for (const q of [-1, 1]) rb.box(0.75, 0.5, 0.04, '#b9bec2', [-1.75, -0.6, z + 0.36 * q], [0.45 * q, 0.28 * q, 0], 'metal').box(0.06, 0.65, 0.06, '#c8371f', [-1.55, -0.28, z + 0.36 * q], undefined, 'paint'); rb.build(boom);
+  boom.userData.spin = (d) => arms.forEach((a) => a.userData.spin(d)); boom.position.set(-2.95, 0.95, 0); g.add(boom);
   const p = makePerson({ shirt: '#4a6d8c', hat: 'cap', hatColor: '#c8371f', scale: 0.95 }); p.position.set(-0.72, 0.52, 0); p.rotation.y = Math.PI / 2; p.userData.anim = 'sit'; g.add(p); seat(p);
   return { g, ws, boom };
 }
@@ -126,7 +131,7 @@ function makeHarvester() {
 }
 
 export function createMachines(scene, clickable) {
-  const on = { tractor: true, harvester: true, sprinkler: true, weeder: true, conveyor: true, sugarroom: true, coldroom: false };
+  const on = { tractor: true, harvester: true, sprinkler: true, seeder: true, conveyor: true, sugarroom: true, coldroom: false };
   const updaters = [], api = { on, dust: null };
   const dust = new Dust(scene, LOW ? 90 : 220, '#8a4a2e', 0.15);
 
@@ -145,7 +150,7 @@ export function createMachines(scene, clickable) {
       const working = st.phase === 'work'; m.boom.position.y += ((working ? boomY : boomY + 1.35) - m.boom.position.y) * Math.min(1, dt * 2.5);
       if (working) {
         field.X = st.x + tool; st.tick += dt; if (st.tick > 0.08) { st.tick = 0; field.refreshLane(); }
-        m.boom.userData.spin(dt * 3.2); for (let i = 0; i < 2; i++) if (Math.random() < 0.8 && field.X > field.x0) dust.emit(field.X - 0.15, 0.15, z + (Math.random() < 0.5 ? -0.4 : 0.4), -0.6, 1.3, 0, 1.6);
+        m.boom.userData.spin(dt * 3.2); for (let i = 0; i < 2; i++) if (Math.random() < 0.8 && field.X > field.x0) dust.emit(field.X - 0.15, 0.15, z + (field.mode === 'till' ? (Math.random() * 3 | 0) - 1 : Math.random() < 0.5 ? -0.4 : 0.4), -0.6, 1.3, 0, 1.6);
       }
       return v;
     };
@@ -197,15 +202,24 @@ export function createMachines(scene, clickable) {
   updaters.push((dt) => { smat.uniforms.a.value += ((on.sprinkler ? 1 : 0) - smat.uniforms.a.value) * Math.min(1, dt * 2); spray.visible = smat.uniforms.a.value > 0.02; if (on.sprinkler) smat.uniforms.t.value += dt; });
   api.heads = heads;
 
-  /* 除草機＋操作員 */
-  const wd = new THREE.Group(), wb = new Batch(); wb.box(0.8, 0.32, 0.5, '#2f8a57', [0, 0.45, 0], undefined, 'paint').box(0.4, 0.25, 0.36, '#333', [0.1, 0.72, 0]).cyl(0.03, 0.03, 0.4, '#888', [0.2, 0.95, 0.1], undefined, 'metal');
-  for (const s of [-1, 1]) wb.cyl(0.018, 0.018, 1.25, '#444', [-0.85, 0.82, 0.2 * s], [0, 0, 1.05], 'metal', 6); wb.box(0.34, 0.24, 0.62, '#d8a51e', [0.48, 0.36, 0], undefined, 'paint'); wb.build(wd);
-  const w1 = wheel(0.26, 0.12, '#2f8a57', 10), w2 = wheel(0.26, 0.12, '#2f8a57', 10); w1.position.set(-0.05, 0.26, 0.3); w2.position.set(-0.05, 0.26, -0.3); wd.add(w1, w2);
-  const rotor = new THREE.Group(), rb = new Batch(); for (let i = 0; i < 12; i++) rb.box(0.05, 0.2, 0.03, '#b8bcbf', [Math.cos(i * 1.57) * 0.11, Math.sin(i * 1.57) * 0.11, -0.28 + Math.floor(i / 4) * 0.28], [0, 0, i * 1.57 - 1.57], 'metal'); rb.build(rotor); rotor.position.set(0.5, 0.2, 0); wd.add(rotor);
-  const op = makePerson({ shirt: '#6d8f54', sleeveLong: true, hat: 'cone', scarf: '#d8a51e', pants: '#46515c', bootsHigh: true, boots: '#1f3d2e', anim: 'push' }); op.position.set(-1.65, 0, 0); op.rotation.y = Math.PI / 2; wd.add(op); scene.add(wd);
-  let wx = 0; updaters.push((dt, t) => {
-    if (on.weeder) { wx += dt * 0.8; const L = 34, p = wx % (2 * L), f = p < L; wd.position.set(157 + (f ? p : 2 * L - p), 0.02, -41); wd.rotation.y = f ? 0 : Math.PI; w1.rotation.z = w2.rotation.z = -wx * 4; rotor.rotation.z = -wx * 22; if (Math.random() < 0.4) dust.emit(wd.position.x + (f ? 0.5 : -0.5), 0.1, -41, f ? -0.8 : 0.8, 0.7, 0, 0.8); animatePerson(op, t, dt); }
-  }); clickable(wd, 'object', 'weeder', [3, 2, 1.4], [-0.6, 1, 0]);
+  /* 種子帶播種機：沿示範畦前進，後方留下剛覆好的土痕 */
+  const MZ = 47.6, sd = new THREE.Group(), sb = new Batch();
+  sb.box(1.15, 0.06, 0.06, '#2f6fae', [-0.1, 0.42, 0.17], undefined, 'paint').box(1.15, 0.06, 0.06, '#2f6fae', [-0.1, 0.42, -0.17], undefined, 'paint').box(0.06, 0.06, 0.4, '#2f6fae', [0.45, 0.42, 0], undefined, 'paint').box(0.06, 0.06, 0.4, '#2f6fae', [-0.65, 0.42, 0], undefined, 'paint');
+  for (const q of [-1, 1]) sb.tube([[-0.6, 0.42, 0.17 * q], [-0.95, 0.78, 0.2 * q], [-1.3, 1.02, 0.22 * q]], 0.018, '#3a3f44', 'metal', 10, 6).cyl(0.026, 0.026, 0.14, '#1c1c1c', [-1.34, 1.03, 0.22 * q], [0, 0, 1.45], 'rubber', 8).box(0.05, 0.45, 0.04, '#2f6fae', [-0.05, 0.62, 0.1 * q], undefined, 'paint');
+  sb.add(new THREE.ConeGeometry(0.06, 0.2, 4), '#c9ccd0', [0.12, 0.16, 0], [Math.PI, 0.78, 0], 'metal').box(0.03, 0.24, 0.03, '#888', [0.12, 0.32, 0], undefined, 'metal').tube([[-0.05, 0.6, 0], [0.05, 0.4, 0], [0.02, 0.12, 0]], 0.012, '#f6f4ea', 'matte', 8, 4);
+  for (const q of [-1, 1]) sb.tube([[-0.2, 0.4, 0.12 * q], [-0.33, 0.06, 0.09 * q], [-0.45, 0.4, 0.12 * q]], 0.012, '#9aa0a4', 'metal', 10, 5); sb.build(sd);
+  const reel = new THREE.Group(), rlb = new Batch(); rlb.cyl(0.24, 0.24, 0.08, '#f6f4ea', undefined, [Math.PI / 2, 0, 0], 'matte', 26); for (const q of [-1, 1]) rlb.cyl(0.29, 0.29, 0.015, '#d8a51e', [0, 0, 0.05 * q], [Math.PI / 2, 0, 0], 'paint', 26); for (let i = 0; i < 3; i++) rlb.box(0.5, 0.03, 0.125, '#7a5a12', undefined, [0, 0, i * 1.047], 'paint'); rlb.build(reel); reel.position.set(-0.05, 0.86, 0); sd.add(reel);
+  const fw = wheel(0.2, 0.1, '#2f6fae', 12), bw = wheel(0.15, 0.16, '#777', 10); fw.position.set(0.45, 0.2, 0); bw.position.set(-0.65, 0.16, 0); sd.add(fw, bw); scene.add(sd);
+  const mom = makePerson({ shirt: '#b0562e', sleeveLong: true, hat: 'cone', scarf: '#f0d9a0', pants: '#46515c', bootsHigh: true, boots: '#1f3d2e', anim: 'push', bun: true, skin: '#cf9870' }); mom.position.set(-1.62, 0.01, 0); mom.rotation.y = Math.PI / 2; sd.add(mom);
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(1, 0.02, 0.2).translate(0.5, 0, 0), new THREE.MeshStandardMaterial({ color: '#5a2c1c', roughness: 1 })); strip.position.set(96, 0.375, MZ); strip.receiveShadow = true; scene.add(strip);
+  let sx = 108, sph = 0; sd.position.set(sx, 0.37, MZ);
+  updaters.push((dt, t) => {
+    animatePerson(mom, t, dt); if (!on.seeder || mom.userData.act) return; let v = 0.55;
+    if (sph === 0) { sx += v * dt; strip.scale.x = Math.max(0.01, sx - 0.4 - 96); if (sx > 133) sph = 1; sd.rotation.y = 0; } else { v = 1.7; sx -= v * dt; sd.rotation.y = Math.PI; if (sx < 97.5) { sph = 0; strip.scale.x = 0.01; } }
+    sd.position.x = sx; fw.rotation.z -= v * dt / 0.2; bw.rotation.z -= v * dt / 0.15; if (!sph) reel.rotation.z -= v * dt / 0.24;
+  }); clickable(sd, 'object', 'seeder', [1.5, 1.2, 0.8], [-0.1, 0.6, 0]); api.mother = mom;
+  // 跟拍鏡頭：[相機, 注視點]
+  api.shots = { harvester: api.harvestShot, seeder: () => [[sd.position.x + 2.6, 2.5, MZ + 4.8], [sd.position.x - 0.7, 1, MZ]] };
 
   updaters.push((dt) => dust.update(dt));
   api.update = (dt, t) => updaters.forEach((f) => f(dt, t));
@@ -223,7 +237,8 @@ export function createLine(scene, on, clickable) {
   b.box(1.6, 0.08, 1.4, S, [X0 - 0.5, 1.35, Z], [0, 0, -0.35], 'metal').box(3.6, 0.1, 1.5, S, [-57, 2.05, Z], undefined, 'metal'); for (const x of [-58.75, -55.25]) for (const s of [-1, 1]) b.box(0.08, 1.1, 0.08, S, [x, 1.5, Z + 0.7 * s], undefined, 'metal');
   b.box(3.5, 0.95, 0.02, '#fff', [-57, 1.5, Z + 0.72], undefined, 'glass').box(0.7, 1.3, 0.6, '#2d6f8f', [-57, 0.65, Z - 1.3], undefined, 'paint').cyl(0.05, 0.05, 1.4, '#2d6f8f', [-57, 1.7, Z - 1.1], undefined, 'paint'); for (let i = 0; i < 5; i++) b.cyl(0.03, 0.05, 0.12, '#667', [-58.4 + i * 0.7, 1.95, Z], undefined, 'metal', 8);
   // 分級滑道與三個籃子
-  const bins = [[-44.6, Z + 1.7, '#2f7a4b'], [-44.2, Z, '#2d6f8f'], [-44.6, Z - 1.7, '#c98a1a']];
+  const bins = [[-44.5, Z + 2.55, '#a8462a'], [-44.5, Z + 0.85, '#2f7a4b'], [-44.5, Z - 0.85, '#2d6f8f'], [-44.5, Z - 2.55, '#c98a1a']];
+  ['2L', 'L', 'M', 'S'].forEach((t, i) => { const q = sign(t, { w: 0.7, h: 0.5, bg: bins[i][2], px: 200 }); q.position.set(-45.35, 1.25, bins[i][1] + 0.1); q.rotation.y = -0.75; scene.add(q); b.box(0.04, 1.1, 0.04, '#555', [-45.36, 0.6, bins[i][1] + 0.06]); });
   bins.forEach(([x, z, c]) => { b.box(1.6, 0.05, 1.1, '#444', [x, 0.12, z]); for (const s of [-1, 1]) { b.box(1.6, 0.55, 0.05, c, [x, 0.4, z + 0.55 * s], undefined, 'paint'); b.box(0.05, 0.55, 1.1, c, [x + 0.8 * s, 0.4, z], undefined, 'paint'); } for (let i = 0; i < 12; i++) b.cyl(0.026, 0.016, 1.15, '#a9805a', [x, 0.2 + i * 0.022, z - 0.42 + (i * 0.37 % 0.84)], [0, (i % 3 - 1) * 0.06, Math.PI / 2], 'matte', 6); });
   b.build(scene);
   const n = 20, clean = new THREE.Color('#ffffff'), mud = new THREE.Color('#6b3b26'), C = new THREE.Color();
@@ -231,14 +246,14 @@ export function createLine(scene, on, clickable) {
   for (let i = 0; i < n; i++) im.setColorAt(i, clean); scene.add(im);
   const wn = LOW ? 60 : 160, wp = new Float32Array(wn * 3), wa = new THREE.BufferAttribute(wp, 3), wg = new THREE.BufferGeometry(); wg.setAttribute('position', wa);
   const water = new THREE.Points(wg, new THREE.PointsMaterial({ color: '#dff1fb', size: 0.05, transparent: true, opacity: 0.75, map: dot, depthWrite: false })); water.frustumCulled = false; scene.add(water);
-  const lens = Array.from({ length: n }, (_, i) => [1, 0.8, 0.55][(i * 7) % 3]); let s = 0; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const lens = Array.from({ length: n }, (_, i) => [1.12, 0.92, 0.74, 0.55][(i * 7) % 4]); let s = 0; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   clickable(belt, 'object', 'conveyor', [18, 2.4, 2], [0, 0.2, 0]);
   return (dt, t) => {
     water.visible = on.conveyor; if (!on.conveyor) return;
     s += dt * 0.55; btex.offset.x = -s * 2; const L = X1 - X0 + 2.6;
     for (let i = 0; i < n; i++) {
-      const d = (s + i * L / n) % L, x = X0 + d, g = lens[i], k = g === 1 ? 0 : g > 0.7 ? 1 : 2, f = smooth(X1 - 2.5, X1 + 0.4, x), drop = smooth(X1, X1 + 2.2, x);
-      m.compose(new THREE.Vector3(x - 0.4 * g, Y + 0.02 - drop * 0.55, lerp(Z + ((i * 5) % 7 - 3) * 0.1, bins[k][1], f)), q.setFromEuler(e.set(d * 0.6, 0, -drop * 0.3)), new THREE.Vector3(g, 1, 1)); im.setMatrixAt(i, m);
+      const d = (s + i * L / n) % L, x = X0 + d, g = lens[i], k = (i * 7) % 4, f = smooth(X1 - 2.5, X1 + 0.4, x), drop = smooth(X1, X1 + 2.2, x);
+      m.compose(new THREE.Vector3(x - 0.4 * g, Y + 0.02 - drop * 0.55, lerp(Z + ((i * 5) % 7 - 3) * 0.1, bins[k][1], f)), q.setFromEuler(e.set(d * 0.6, 0, -drop * 0.3)), new THREE.Vector3(g, 0.55 + g * 0.6, 0.55 + g * 0.6)); im.setMatrixAt(i, m);
       im.setColorAt(i, C.copy(mud).lerp(clean, smooth(-58.6, -55.4, x)));
     }
     im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
