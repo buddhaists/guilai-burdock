@@ -4,7 +4,7 @@ export default {
     title: '飛閱牛蒡種植', place: '屏東市歸來牛蒡原鄉', docTitle: '飛閱牛蒡種植｜屏東市歸來牛蒡原鄉 3D 導覽',
     kicker: '台灣牛蒡搖籃・屏東歸來真蒡', slogan: '大力蔘情　歸來好蒡',
     intro: '從大武山麓的高空，一路飛進地下兩公尺的紅砂土，看一粒 6 毫米的種子怎麼長成 2 公尺的牛蒡，也看一個社區怎麼重新站起來。',
-    start: '開始飛閱導覽', free: '自由導覽', building: '地景建置中…', hint: '建議開啟聲音。拖曳旋轉、滾輪或雙指縮放。',
+    start: '開始飛閱導覽', free: '自由導覽', building: '地景建置中…', license: '採用 CC BY-NC-ND 4.0：姓名標示─非商業性─禁止改作', hint: '建議開啟聲音。拖曳旋轉、滾輪或雙指縮放。',
     loadFail: '載入失敗，請重新整理', noGL: '此瀏覽器不支援 WebGL', noGLHint: '請改用新版 Chrome、Edge、Safari 或 Firefox，並開啟硬體加速。',
     menu: '站點選單', surface: '地表', under: '地下', view: '視角', mode: '導覽方式', auto: '自動巡航', manual: '自由導覽', home: '回到全景', langBtn: 'EN', langLabel: 'Switch to English',
     canvas: '屏東市歸來牛蒡田 3D 場景，可拖曳旋轉、滾輪縮放', stops: '主題站點', dash: '儀表板', closePanel: '關閉面板', card: '解說',

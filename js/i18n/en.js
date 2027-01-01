@@ -4,7 +4,7 @@ export default {
     title: 'Flying over Burdock', place: 'Guilai, Pingtung City', docTitle: 'Flying over Burdock | Guilai, Pingtung 3D Tour',
     kicker: 'Guilai, Pingtung: the cradle of Taiwanese burdock', slogan: 'Delisen: real roots, real care',
     intro: 'Fly from the foot of Mt. Dawu down into two meters of red soil. Watch a 6 mm seed become a 2-meter burdock root, and see how a community got back on its feet.',
-    start: 'Start the tour', free: 'Explore freely', building: 'Building the landscape…', hint: 'Sound on is best. Drag to rotate, scroll or pinch to zoom.',
+    start: 'Start the tour', free: 'Explore freely', building: 'Building the landscape…', license: 'Licensed under CC BY-NC-ND 4.0: Attribution, NonCommercial, NoDerivatives', hint: 'Sound on is best. Drag to rotate, scroll or pinch to zoom.',
     loadFail: 'Could not load. Please refresh.', noGL: 'WebGL is not supported', noGLHint: 'Please use a recent Chrome, Edge, Safari or Firefox with hardware acceleration on.',
     menu: 'Station menu', surface: 'Surface', under: 'Underground', view: 'View', mode: 'Tour mode', auto: 'Auto tour', manual: 'Explore', home: 'Full view', langBtn: '中文', langLabel: '切換為中文',
     canvas: '3D scene of the Guilai burdock fields. Drag to rotate, scroll to zoom.', stops: 'Stations', dash: 'Dashboards', closePanel: 'Close panel', card: 'Details',
